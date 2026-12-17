@@ -1,0 +1,44 @@
+name: Essai iPhone simulé
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: essai, cancel-in-progress: true }
+jobs:
+  essai:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer
+        run: |
+          xcodebuild -version
+          which xcodegen || brew install xcodegen
+          xcodegen generate
+          mkdir -p resultats
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(k,x) for k,v in d.items() if 'iOS-26' in k for x in v if x['name']=='iPhone 17 Pro']
+          print(sorted(c,key=lambda t:t[0])[-1][1]['udid'])")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+      - name: Fabriquer
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project KinetiksShell.xcodeproj -scheme KinetiksShell -destination "id=$UDID" -derivedDataPath build/dd 2>&1 | tee resultats/fabrication.log | grep -E "error:|warning: .*Shell|BUILD|SUCCEEDED"
+      - name: Parcours
+        env: { TEST_RUNNER_SHOTS: "${{ github.workspace }}/resultats" }
+        run: |
+          rc=0
+          for t in testVerreSombre testVerreClair testWebSombre testWebClair testVerreRepos testVerreFenetre; do
+            xcrun simctl io "$UDID" recordVideo --codec h264 --force "resultats/$t.mp4" & V=$!
+            xcodebuild test-without-building -project KinetiksShell.xcodeproj -scheme KinetiksShell -destination "id=$UDID" -derivedDataPath build/dd -only-testing:KinetiksUITests/Parcours/$t > "resultats/$t.log" 2>&1 || { rc=1; echo "ÉCHEC $t"; grep -E "error:" "resultats/$t.log" | head -5; }
+            kill -INT $V; wait $V || true
+          done
+          ls -la resultats; exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: resultats, path: resultats, retention-days: 14 }

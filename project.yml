@@ -1,0 +1,39 @@
+name: KinetiksShell
+options:
+  bundleIdPrefix: io.github.9arto
+  deploymentTarget: { iOS: "26.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+targets:
+  KinetiksShell:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.narto.kinetiks.essai
+    info:
+      path: build/App-Info.plist
+      properties:
+        CFBundleDisplayName: Kinetiks
+        CFBundleDevelopmentRegion: fr
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Mode hors-ligne de l'appli web : autorisé seulement pour les domaines déclarés ici.
+        WKAppBoundDomains: [9arto.github.io]
+  KinetiksUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: KinetiksShell }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.narto.kinetiks.essai.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+schemes:
+  KinetiksShell:
+    build: { targets: { KinetiksShell: all, KinetiksUITests: [test] } }
+    test: { config: Debug, targets: [KinetiksUITests] }
