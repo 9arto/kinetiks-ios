@@ -27,7 +27,9 @@
       covered: !p || live || open('sheetBackdrop') || open('onboarding') || !!(rest && !rest.hidden),
       letter: p ? p.name.charAt(0).toUpperCase() : 'K',
       theme: K.theme.get(),
-      rest: $('timerPill').classList.contains('visible') && !live ? $('timerDisplay').textContent : ''
+      rest: $('timerPill').classList.contains('visible') && !live ? $('timerDisplay').textContent : '',
+      // Kinetiks v0.35 : séance réduite, toucher le bandeau ramène dans la séance.
+      session: $('timerPill').classList.contains('ses')
     };
   };
   const send = () => {
@@ -48,7 +50,7 @@
   window.KShell = {
     tab(id) { if (K.state.tab === id) window.scrollTo({ top: 0, behavior: 'smooth' }); else switchTab(id); },
     profile() { toggleProfile(); },
-    rest() { K.timer.expand(); },
+    rest() { (K.timer.openPill || K.timer.expand).call(K.timer); },
     skip() { K.timer.skip(); }
   };
   send();

@@ -216,6 +216,7 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate, WKS
         if time.isEmpty {
             if bottomAccessory != nil { setBottomAccessory(nil, animated: true) }
         } else {
+            restBar.session = body["session"] as? Bool ?? false
             restBar.time = time
             if bottomAccessory == nil { setBottomAccessory(UITabAccessory(contentView: restBar), animated: true) }
         }
@@ -244,21 +245,22 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate, WKS
 final class RestBar: UIView {
     var onOpen: (() -> Void)?
     var onSkip: (() -> Void)?
-    var time = "" { didSet { timeLabel.text = time; accessibilityLabel = "Repos \(time)" } }
+    var time = "" { didSet { timeLabel.text = time; accessibilityLabel = "\(title.text ?? "") \(time)" } }
+    var session = false { didSet { title.text = session ? "Séance" : "Repos"; skip.isHidden = session } }
     private let timeLabel = UILabel()
+    private let title = UILabel()
+    private let skip = UIButton(type: .system)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         let icon = UIImageView(image: UIImage(systemName: "timer"))
         icon.tintColor = accent
         icon.setContentHuggingPriority(.required, for: .horizontal)
-        let title = UILabel()
         title.text = "Repos"
         title.font = .systemFont(ofSize: 15, weight: .medium)
         title.textColor = .secondaryLabel
         title.setContentHuggingPriority(.required, for: .horizontal)
         timeLabel.font = .monospacedDigitSystemFont(ofSize: 19, weight: .bold)
-        let skip = UIButton(type: .system)
         skip.setTitle("Passer", for: .normal)
         skip.setTitleColor(.label, for: .normal)
         skip.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)

@@ -3,12 +3,12 @@ import XCTest
 /// Parcours automatique sur le profil démo : mêmes gestes pour la coque en verre et pour la version web actuelle.
 final class Parcours: XCTestCase {
     private var app: XCUIApplication!
-    private var name = ""
+    private var prefix = ""
 
     override func setUp() { continueAfterFailure = true }
 
     private func start(_ label: String, classic: Bool, js: String = "") {
-        name = label
+        prefix = label
         app = XCUIApplication()
         app.launchArguments = classic ? ["-classic"] : []
         app.launchEnvironment["KTX_JS"] = "startQuickDemo();" + js + ";document.title = 'sw:' + ('serviceWorker' in navigator);"
@@ -19,7 +19,7 @@ final class Parcours: XCTestCase {
 
     private func shot(_ step: String) {
         guard let dir = ProcessInfo.processInfo.environment["SHOTS"] else { return XCTFail("SHOTS manquant") }
-        let file = URL(fileURLWithPath: dir).appendingPathComponent("\(name)_\(step).png")
+        let file = URL(fileURLWithPath: dir).appendingPathComponent("\(prefix)_\(step).png")
         do { try XCUIScreen.main.screenshot().pngRepresentation.write(to: file) } catch { XCTFail("\(error)") }
     }
 
