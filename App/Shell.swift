@@ -42,7 +42,9 @@ final class KinetiksPage: NSObject, WKNavigationDelegate, WKUIDelegate {
             config.userContentController.addUserScript(
                 WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         }
-        webView = WKWebView(frame: .zero, configuration: config)
+        // « -marges » : comportement d'Apple sans correction, pour comparer.
+        let raw = ProcessInfo.processInfo.arguments.contains("-marges")
+        webView = raw ? WKWebView(frame: .zero, configuration: config) : SteadyWebView(frame: .zero, configuration: config)
         super.init()
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -102,6 +104,12 @@ final class KinetiksPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 }
 
+/// Page web dont les marges sûres ne changent pas quand la barre d'onglets se réduit :
+/// sinon la page se remet en forme pendant le défilement.
+final class SteadyWebView: WKWebView {
+    override var safeAreaInsets: UIEdgeInsets { window?.safeAreaInsets ?? super.safeAreaInsets }
+}
+
 private func fill(_ child: UIView, in parent: UIView) {
     child.translatesAutoresizingMaskIntoConstraints = false
     parent.insertSubview(child, at: 0)
@@ -147,6 +155,11 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate, WKS
     private let haptics = UIImpactFeedbackGenerator(style: .light)
     private var tabIDs: [String] = []
     private var covered = true
+    private var scrolling: NSKeyValueObservation?
+    private var lastY: CGFloat = 0
+    private var climbed: CGFloat = 0
+    /// Icônes seules (choix de la v0.33), comme la barre web.
+    private let iconsOnly = ProcessInfo.processInfo.arguments.contains("-icones")
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -155,6 +168,9 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate, WKS
         delegate = self
         view.backgroundColor = pageColor
         tabBarMinimizeBehavior = .onScrollDown
+        scrolling = page.webView.scrollView.observe(\.contentOffset) { [weak self] view, _ in
+            MainActor.assumeIsolated { self?.followScroll(view) }
+        }
         rebuildTabs(Self.catalog.map(\.id))
         setTabBarHidden(true, animated: false)
 
@@ -173,11 +189,27 @@ final class ShellController: UITabBarController, UITabBarControllerDelegate, WKS
         restBar.onSkip = { [weak self] in self?.page.run("KShell.skip()") }
     }
 
+    /// Apple réduit la barre en descendant ; avec une page web elle ne revenait pas, même tout en haut.
+    /// On la redéploie en remontant ou en haut de page, puis on rend la main à Apple.
+    private func followScroll(_ view: UIScrollView) {
+        let y = view.contentOffset.y, step = y - lastY
+        lastY = y
+        let bottom = view.contentSize.height - view.bounds.height
+        climbed = step < 0 && y < bottom - 1 ? climbed - step : 0
+        if y <= 4 || climbed > 24 {
+            if tabBarMinimizeBehavior != .never { tabBarMinimizeBehavior = .never }
+        } else if step > 0, tabBarMinimizeBehavior == .never {
+            tabBarMinimizeBehavior = .onScrollDown
+        }
+    }
+
     private func rebuildTabs(_ ids: [String]) {
         guard ids != tabIDs else { return }
         tabIDs = ids
         tabs = Self.catalog.filter { ids.contains($0.id) }.map { item in
-            UITab(title: item.title, image: UIImage(systemName: item.symbol), identifier: item.id) { [weak self] _ in
+            let image = UIImage(systemName: item.symbol)
+            image?.accessibilityLabel = item.title
+            return UITab(title: iconsOnly ? "" : item.title, image: image, identifier: item.id) { [weak self] _ in
                 let host = TabHost()
                 host.onAppear = { self?.attach(to: $0) }
                 return host

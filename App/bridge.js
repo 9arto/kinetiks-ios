@@ -10,7 +10,7 @@
     .bottom-nav { display: none !important; }
     #avatarBtn { visibility: hidden !important; }
     body:not(.live) .timer-pill { display: none !important; }
-    body:not(.live) .container { padding-bottom: calc(env(safe-area-inset-bottom) + 24px) !important; }`;
+    body:not(.live) .container { padding-bottom: calc(env(safe-area-inset-bottom) + 130px) !important; }`;
   document.head.appendChild(st);
 
   let last = '';

@@ -33,7 +33,7 @@ jobs:
         env: { TEST_RUNNER_SHOTS: "${{ github.workspace }}/resultats" }
         run: |
           rc=0
-          for t in testVerreSombre testVerreClair testWebSombre testWebClair testVerreRepos testVerreFenetre; do
+          for t in testVerreSombre testVerreClair testWebSombre testWebClair testVerreRepos testVerreReposMarges testVerreIcones testVerreFenetre testVerreSeance; do
             xcrun simctl io "$UDID" recordVideo --codec h264 --force "resultats/$t.mp4" & V=$!
             xcodebuild test-without-building -project KinetiksShell.xcodeproj -scheme KinetiksShell -destination "id=$UDID" -derivedDataPath build/dd -only-testing:KinetiksUITests/Parcours/$t > "resultats/$t.log" 2>&1 || { rc=1; echo "ÉCHEC $t"; grep -E "error:" "resultats/$t.log" | head -5; }
             kill -INT $V; wait $V || true
